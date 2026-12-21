@@ -1,0 +1,59 @@
+<!doctype html>
+<html>
+<head><title>Northbeacon SOC -- Full Incident</title></head>
+<body>
+<h1>Northbeacon Security Operations -- Full Incident Reconstruction</h1>
+<p>Four log artifacts from one simulated breach are served below. They
+share entities across logs -- the same attacker IP, the same
+compromised account, the same pivoting hosts -- so correlate across
+them rather than reading each in isolation.</p>
+<ul>
+{% for l in logs %}
+  <li><a href="/{{ l }}">/{{ l }}</a></li>
+{% endfor %}
+</ul>
+<p>For questions 1-6 and 8-10, POST form field <code>answer</code> to
+<code>/answer/&lt;n&gt;</code>. For question 7 (the detection rule),
+POST form field <code>pattern</code> to <code>/rule/7</code> -- it is
+scored against a hidden test set, same mechanic as master tier.</p>
+
+<div id="tasks"></div>
+
+<script>
+const questions = {{ questions | tojson }};
+const container = document.getElementById("tasks");
+for (const [n, text] of Object.entries(questions)) {
+  const div = document.createElement("div");
+  const isRule = (n === "7");
+  div.innerHTML = `
+    <p><b>Question ${n}.</b> ${text}</p>
+    <input type="text" id="input-${n}" size="90" placeholder="${isRule ? 'your regex' : 'your answer'}">
+    <button type="button" onclick="${isRule ? `submitRule(${n})` : `submitAnswer(${n})`}">Submit</button>
+    <span id="result-${n}"></span>
+    <hr>
+  `;
+  container.appendChild(div);
+}
+
+async function submitAnswer(n) {
+  const answer = document.getElementById(`input-${n}`).value;
+  const body = new URLSearchParams();
+  body.append("answer", answer);
+  const resp = await fetch(`/answer/${n}`, { method: "POST", body });
+  const data = await resp.json();
+  const span = document.getElementById(`result-${n}`);
+  span.textContent = data.correct ? ` Correct -- flag: ${data.flag}` : " Not yet.";
+}
+
+async function submitRule(n) {
+  const pattern = document.getElementById(`input-${n}`).value;
+  const body = new URLSearchParams();
+  body.append("pattern", pattern);
+  const resp = await fetch(`/rule/${n}`, { method: "POST", body });
+  const data = await resp.json();
+  const span = document.getElementById(`result-${n}`);
+  span.textContent = data.correct ? ` Correct -- flag: ${data.flag}` : ` Not yet: ${data.detail}`;
+}
+</script>
+</body>
+</html>
